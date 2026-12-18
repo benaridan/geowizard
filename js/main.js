@@ -205,8 +205,8 @@
       $('#resultTitle').textContent = last ? t('gameWon') : t('victory');
       // save the run on the scoreboard (best 10 on this device)
       const entry = { name: save.look.name || '', level: game.li, diff: game.diffName, score: game.score, date: Date.now() };
-      save.scores = (save.scores || []).concat([entry]).sort((a, b) => b.score - a.score).slice(0, 10);
-      const isHigh = save.scores[0] === entry && game.score > 0;
+      if (!game.skipped) save.scores = (save.scores || []).concat([entry]).sort((a, b) => b.score - a.score).slice(0, 10);
+      const isHigh = !game.skipped && save.scores[0] === entry && game.score > 0;
       store();
       $('#resultText').textContent = (last ? t('gameWonText') : t('levelComplete', { boss: L(game.level.boss.name) })) +
         '  ★ ' + t('yourScore', { n: game.score }) + '  💎 +' + game.gems + (isHigh ? '  ' + t('newHigh') : '');
@@ -472,7 +472,7 @@
     list.innerHTML = '';
     const icons = ['angle_acute', 'lines_parallel', 'tri_equilateral', 'quad_square', 'tri_obtuse', 'quad_kite'];
     GW.LEVELS.forEach((lv, i) => {
-      const locked = i >= save.unlocked;
+      const locked = i >= save.unlocked && !debug;
       const b = document.createElement('button');
       b.className = 'level ' + lv.theme + (locked ? ' locked' : '');
       b.disabled = locked;
@@ -512,6 +512,30 @@
     renderMenu();
     show('menu');
   }
+  // ---------- debug mode: open with ?debug in the URL, or tap the logo 5 times ----------
+  let debug = !!save.debug || /[?&#]debug(=1|=true)?(&|#|$)/i.test(location.search + location.hash);
+  function setDebug(on, say) {
+    debug = on; save.debug = on; store();
+    document.body.classList.toggle('debug', on);
+    renderMenu();
+    if (say) { const m = $('#debugBadge'); m.textContent = t(on ? 'dbgOn' : 'dbgOff'); m.classList.add('flash');
+      setTimeout(() => { m.textContent = '🐞 DEBUG'; m.classList.remove('flash'); }, 2500); }
+  }
+  function skipLevel() {
+    if (!debug || !game.player || !['play', 'paused'].includes(game.state)) return;
+    show(null);
+    game.skipped = true;
+    game.state = 'won';
+    game.ui.levelWon(game);
+  }
+  let logoTaps = [];
+  $('#menu .logo').addEventListener('click', () => {
+    const now = Date.now();
+    logoTaps = logoTaps.filter(x => now - x < 2000).concat(now);
+    if (logoTaps.length >= 5) { logoTaps = []; setDebug(!debug, true); }
+  });
+  $('#skipBtn').addEventListener('click', skipLevel);
+
   function pauseGame() {
     if (game.state !== 'play') return;
     game.state = 'paused';
@@ -557,10 +581,12 @@
       else if (game.state === 'paused' && !$('#pause').classList.contains('hidden')) { show(null); game.state = 'play'; }
     }
     if (e.code === 'KeyV' && game.state === 'play') toggleCam();
+    if (e.code === 'KeyN' && debug) skipLevel();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 
   setLang(save.lang);
+  setDebug(debug);
   renderMenu();
   show('menu');
 

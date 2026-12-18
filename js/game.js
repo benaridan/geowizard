@@ -28,6 +28,7 @@
 
     // ---------------- level flow ----------------
     start(li, diffName, look, camMode) {
+      this.skipped = false;
       this.clear();
       this.li = li;
       this.level = GW.LEVELS[li];

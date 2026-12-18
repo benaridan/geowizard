@@ -384,3 +384,11 @@ body.touch #spellsWrap { align-items: stretch; }
 #spells.lots .spell .tm { display: none; }
 #spells.lots .spell .shape-icon { width: 24px; height: 24px; }
 #spells.lots { gap: 4px; }
+
+/* ---- debug mode ---- */
+.debugOnly { display: none !important; }
+body.debug .debugOnly { display: block !important; }
+#debugBadge { position: absolute; top: 10px; left: 12px; font-size: 12px; font-weight: 800; color: #3a2400;
+  background: #ffd24d; border-radius: 10px; padding: 3px 8px; max-width: 70%; z-index: 2; }
+#debugBadge.flash { font-size: 13px; }
+#skipBtn { border-color: #ffd24d; color: #ffd24d; }

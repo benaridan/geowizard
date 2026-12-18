@@ -116,6 +116,17 @@ Gems from chests, monsters, gates and bosses unlock the rarer outfits, colors, a
 | Shielded monsters | 20% | 30% | 45% (+10% in levels 5–6) |
 | Puzzle gates | 1 question: tap the shape, read the clock... | 2 questions, adds numbers (angle size, side lengths) and drawing | 3 questions, adds "select ALL", the missing third angle and true/false about shape families |
 
+## Debug mode (for testing)
+
+Turn it on by adding `?debug` to the address (for example
+`https://benaridan.github.io/geowizard/?debug`), or by tapping the GeoWizard logo in the main
+menu 5 times (tap 5 times again to turn it off). It stays on until you turn it off.
+
+* A yellow 🐞 DEBUG badge shows in the menu.
+* All levels are open in the level list.
+* During a level, press **N** or use **⏭ Skip level** in the pause menu to win the level at once.
+  Skipped levels unlock the next one but are not saved on the scoreboard.
+
 ## Running / hosting
 
 Everything is plain HTML, CSS and JavaScript with no build step. three.js (r149) is included
