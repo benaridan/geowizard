@@ -24,8 +24,8 @@
   // Which spell-shape wins when a drawing has several tags (most specific first).
   const PRIORITY = [
     'quad_square', 'quad_rectangle', 'quad_rhombus', 'quad_parallelogram', 'quad_trapezoid',
-    'tri_equilateral', 'tri_right', 'tri_isosceles', 'tri_scalene',
-    'lines_perpendicular', 'lines_parallel',
+    'quad_kite', 'tri_equilateral', 'tri_right', 'tri_isosceles', 'tri_scalene', 'tri_acute', 'tri_obtuse',
+    'lines_perpendicular', 'lines_parallel', 'lines_intersecting',
     'angle_acute', 'angle_right', 'angle_obtuse', 'angle_straight',
   ];
 
@@ -215,6 +215,10 @@
     else if (angles.some(a => a > 90)) angTag = 'tri_obtuse';
     else angTag = 'tri_acute';
     tags.add(angTag);
+    // a triangle whose biggest angle is clearly under / over 90° is also acute / obtuse
+    const big = Math.max(...angles);
+    if (big < 87) tags.add('tri_acute');
+    if (big > 93) tags.add('tri_obtuse');
     // equal-side marks for the drawing feedback: side i goes v[i]->v[i+1]
     const ticks = [0, 0, 0];
     if (sideTag === 'tri_equilateral') ticks.fill(1);

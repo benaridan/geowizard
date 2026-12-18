@@ -40,6 +40,10 @@
         case 'dagger': [0, 0.08, 0.16].forEach(d => A.tone(1400, 0.12, 'triangle', 0.25, 600, d)); break;
         case 'corner': case 'mirror': A.tone(520, 0.4, 'sine', 0.4, 880); A.tone(780, 0.4, 'sine', 0.25, 1300, 0.05); break;
         case 'wind': A.noise(0.6, 0.5, 1800); break;
+        case 'wave': A.noise(0.9, 0.6, 700); A.tone(220, 0.7, 'sine', 0.25, 110); break;
+        case 'thorns': [0, 0.1, 0.2].forEach(d => A.tone(1100, 0.1, 'square', 0.18, 500, d)); break;
+        case 'crossfire': A.tone(700, 0.3, 'sawtooth', 0.2, 1400); A.tone(1400, 0.3, 'sawtooth', 0.2, 700, 0.05); break;
+        case 'kite': A.noise(0.5, 0.7, 2500); A.tone(120, 0.5, 'square', 0.3, 50, 0.1); break;
         case 'quake': case 'volcano': case 'rockslide': A.noise(0.8, 0.7, 300); A.tone(80, 0.6, 'sawtooth', 0.3, 40); break;
         case 'rails': A.noise(0.25, 0.6, 4000); A.tone(200, 0.3, 'square', 0.2, 60); break;
         case 'heal': [523, 659, 784, 1047].forEach((f, i) => A.tone(f, 0.25, 'sine', 0.3, null, i * 0.07)); break;

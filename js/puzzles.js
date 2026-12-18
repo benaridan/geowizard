@@ -37,6 +37,18 @@
       T2('Doors, books and phone screens are usually rectangles.', 'דלתות, ספרים ומסכים של טלפונים הם בדרך כלל מלבנים.'),
       T2('A playing-card diamond ♦ is a rhombus.', 'היהלום ♦ בקלפים הוא מעוין.'),
     ],
+    triangles2: [
+      T2('An equilateral triangle is always an acute triangle: all its angles are 60°.', 'משולש שווה צלעות הוא תמיד חד זווית: כל הזוויות שלו 60°.'),
+      T2('A triangle can never have two obtuse angles. They would add up to more than 180°!', 'למשולש אף פעם אין שתי זוויות קהות. ביחד הן היו יותר מ-180°!'),
+      T2('A coat hanger is often an obtuse triangle.', 'קולב בגדים הוא הרבה פעמים משולש קהה זווית.'),
+      T2('Crystals grow in flat faces and sharp angles, which is why they sparkle.', 'גבישים גדלים עם פאות ישרות וזוויות חדות, ולכן הם נוצצים.'),
+    ],
+    linekite: [
+      T2('The letter X is made of two intersecting lines.', 'האות X בנויה משני ישרים נחתכים.'),
+      T2('Perpendicular lines are intersecting lines that meet at a right angle.', 'ישרים מאונכים הם ישרים נחתכים שנפגשים בזווית ישרה.'),
+      T2('A kite’s two diagonals are always perpendicular.', 'שני האלכסונים של דלתון תמיד מאונכים זה לזה.'),
+      T2('Scissors are two intersecting blades: when you open them, the angle grows.', 'מספריים הם שני להבים נחתכים: כשפותחים אותם, הזווית גדלה.'),
+    ],
   };
 
   const DEF_EXTRA = {
@@ -280,6 +292,7 @@
         return { type: 'choice', text: tapText(tag), tag, options: choiceFrom(tag, kinds, diff === 'easy' ? 3 : 4, x => linesFig(x, rnd(0, 180))) };
       },
       letters(tag, diff) {
+        if (tag === 'lines_intersecting') return this.identify(tag, diff);
         const key = tag === 'lines_parallel' ? 'par' : 'perp';
         const yes = Object.keys(LETTERS).filter(c => LETTERS[c][key]), no = Object.keys(LETTERS).filter(c => !LETTERS[c][key]);
         if (diff === 'hard') {
@@ -289,7 +302,8 @@
         const set = shuffle([pick(yes), ...shuffle(no).slice(0, diff === 'easy' ? 2 : 3)]);
         return { type: 'choice', text: t('pzLetter', { shape: t(tag) }), tag, options: set.map(c => ({ html: letterFig(c), ok: !!LETTERS[c][key] })) };
       },
-      colors(tag) {
+      colors(tag, diff) {
+        if (tag === 'lines_intersecting') return this.identify(tag, diff);
         const ans = tag === 'lines_parallel' ? 'orange' : 'blue';
         return { type: 'choice', text: t(tag === 'lines_parallel' ? 'pzParRed' : 'pzPerpRed'), fig: colorLinesFig(rnd(0, 360)), tag,
           options: COLORS.slice(1).map(([n, col, nm]) => ({ html: `<span class="swatch" style="background:${col}"></span>${L(nm)}`, ok: n === ans, text: true })) };
@@ -298,11 +312,12 @@
     },
     triangles: {
       identify(tag, diff) {
-        const mode = diff === 'easy' ? 'marks' : (tag === 'tri_right' ? 'angles' : 'lengths');
+        const byAngle = tag === 'tri_right' || tag === 'tri_acute' || tag === 'tri_obtuse';
+        const mode = byAngle && tag !== 'tri_right' ? 'angles' : diff === 'easy' ? 'marks' : (byAngle ? 'angles' : 'lengths');
         const keys = Object.keys(TRI);
         if (diff === 'hard') {
           const yes = shuffle(keys.filter(k => TRI[k].tags.includes(tag))).slice(0, 3), no = shuffle(keys.filter(k => !TRI[k].tags.includes(tag))).slice(0, 3);
-          const m = tag === 'tri_right' ? 'angles' : 'lengths';
+          const m = byAngle ? 'angles' : 'lengths';
           return { type: 'multi', text: allText(tag), tag, options: shuffle([...yes, ...no]).map(k => ({ html: triFig(TRI[k], m), ok: TRI[k].tags.includes(tag) })) };
         }
         const yes = pick(keys.filter(k => TRI[k].tags.includes(tag)));
@@ -310,9 +325,10 @@
         return { type: 'choice', text: tapText(tag), tag, options: shuffle([yes, ...no]).map(k => ({ html: triFig(TRI[k], mode), ok: k === yes })) };
       },
       numbers(tag, diff) {
-        if (tag === 'tri_right' || (diff === 'hard' && Math.random() < 0.5)) {
+        const angleTag = ['tri_right', 'tri_acute', 'tri_obtuse'].includes(tag);
+        if (angleTag || (diff === 'hard' && Math.random() < 0.5)) {
           // classify by angles
-          const want = tag === 'tri_right' ? 'tri_right' : pick(['tri_right', 'tri_acute', 'tri_obtuse']);
+          const want = angleTag ? tag : pick(['tri_right', 'tri_acute', 'tri_obtuse']);
           const spec = TRI[pick(Object.keys(TRI).filter(k => TRI[k].tags.includes(want)))];
           const a = shuffle(spec.ang.slice());
           const opts = ['tri_right', 'tri_acute', 'tri_obtuse'].map(x => ({ html: nameOf(x), ok: x === want, text: true }));
@@ -344,8 +360,9 @@
           quad_rhombus: T2('I have 4 equal sides, but no right angles. What am I?', 'יש לי 4 צלעות שוות, אבל אין לי זוויות ישרות. מי אני?'),
           quad_parallelogram: T2('I have 2 pairs of parallel sides, no right angles, and my sides are not all equal. What am I?', 'יש לי 2 זוגות של צלעות מקבילות, אין לי זוויות ישרות, ולא כל הצלעות שלי שוות. מי אני?'),
           quad_trapezoid: T2('I have exactly 1 pair of parallel sides. What am I?', 'יש לי בדיוק זוג אחד של צלעות מקבילות. מי אני?'),
+          quad_kite: T2('I have 2 pairs of equal sides that are next to each other, and no parallel sides. What am I?', 'יש לי 2 זוגות של צלעות שוות שנמצאות זו ליד זו, ואין לי צלעות מקבילות. מי אני?'),
         };
-        const names = shuffle(['quad_square', 'quad_rectangle', 'quad_rhombus', 'quad_parallelogram', 'quad_trapezoid'].filter(x => x !== tag)).slice(0, 3);
+        const names = shuffle(['quad_square', 'quad_rectangle', 'quad_rhombus', 'quad_parallelogram', 'quad_trapezoid', 'quad_kite'].filter(x => x !== tag)).slice(0, 3);
         return { type: 'choice', text: L(R[tag]), tag, options: shuffle([tag, ...names]).map(x => ({ html: nameOf(x), ok: x === tag, text: true })) };
       },
       truth(tag) {
@@ -359,6 +376,8 @@
           [T2('A trapezoid is a parallelogram.', 'טרפז הוא מקבילית.'), false, 'quad_trapezoid'],
           [T2('A trapezoid has exactly one pair of parallel sides.', 'לטרפז יש בדיוק זוג אחד של צלעות מקבילות.'), true, 'quad_trapezoid'],
           [T2('A rectangle has 4 right angles.', 'למלבן יש 4 זוויות ישרות.'), true, 'quad_rectangle'],
+          [T2('A kite has 2 pairs of equal sides next to each other.', 'לדלתון יש 2 זוגות של צלעות שוות זו ליד זו.'), true, 'quad_kite'],
+          [T2('Every kite is a parallelogram.', 'כל דלתון הוא מקבילית.'), false, 'quad_kite'],
         ];
         const mine = S.filter(s => s[2] === tag);
         const [st, val] = pick(mine.length ? mine : S);

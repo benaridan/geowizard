@@ -13,6 +13,8 @@
     forest: { sky: 0x9fd8f5, fog: 0xb9e3d6, ground: 0x4f8f3f, path: 0xa88a5a, inner: [0xff6b8a, 0xffe14d, 0xffffff, 0x7fc8ff], hemi: [0xe8f6ff, 0x3a5a2a, 1.0], sun: 0.85 },
     canyon: { sky: 0xf7c08a, fog: 0xf0b884, ground: 0xb8693a, path: 0xe0b07a, inner: [0x8a4a28, 0xa8602e, 0x6b8a3a], hemi: [0xffe8cc, 0x7a3a1a, 1.0], sun: 0.9 },
     peaks:  { sky: 0xb8d6f2, fog: 0xd8e8f6, ground: 0xdfe9f3, path: 0xc0d0e2, inner: [0xffffff, 0x9fe8ff, 0xb8c8d8], hemi: [0xffffff, 0x8aa0b8, 1.0], sun: 0.75 },
+    cave:   { sky: 0x1a1530, fog: 0x2a2245, ground: 0x463c5e, path: 0x7a6f99, inner: [0xb07dff, 0x7ff6ff, 0xff7ac8], hemi: [0xc8b8ff, 0x2a2040, 0.95], sun: 0.55 },
+    storm:  { sky: 0x58627a, fog: 0x6c778c, ground: 0x4f5a52, path: 0x8f948a, inner: [0xffe27a, 0xd8e0ea, 0x9aa4b0], hemi: [0xdde6f0, 0x3a4038, 0.95], sun: 0.6 },
     castle: { sky: 0x2c2552, fog: 0x3a2f63, ground: 0x3d3a55, path: 0x6c6888, inner: [0x8a86a8, 0x5e5a7a, 0xffa030], hemi: [0x9a8cff, 0x2a2240, 0.9], sun: 0.5 },
   };
 
@@ -33,6 +35,10 @@
     quad_rhombus: [[[50, 6], [84, 50], [50, 94], [16, 50], [50, 6]]],
     quad_parallelogram: [[[30, 24], [94, 24], [70, 76], [6, 76], [30, 24]]],
     quad_trapezoid: [[[32, 24], [68, 24], [92, 78], [8, 78], [32, 24]]],
+    tri_acute: [[[40, 12], [90, 84], [10, 84], [40, 12]]],
+    tri_obtuse: [[[30, 50], [94, 80], [6, 80], [30, 50]]],
+    lines_intersecting: [[[10, 20], [90, 80]], [[10, 70], [90, 30]]],
+    quad_kite: [[[50, 6], [78, 36], [50, 94], [22, 36], [50, 6]]],
     mixed: [[[50, 8], [61, 38], [94, 38], [67, 58], [78, 90], [50, 70], [22, 90], [33, 58], [6, 38], [39, 38], [50, 8]]],
   };
 
@@ -130,6 +136,27 @@
           far: [pine(2, 0xffffff), [P(new T.ConeGeometry(5, 10, 4), 0x8796a8, 0, 5, 0), P(new T.ConeGeometry(1.8, 3.6, 4), 0xffffff, 0, 8.2, 0)]],
           far2: [[P(new T.ConeGeometry(10, 24, 4), 0x7d8ca0, 0, 12, 0), P(new T.ConeGeometry(3.6, 8.6, 4), 0xffffff, 0, 19.7, 0)]],
           inner: P(new T.SphereGeometry(0.3, 6, 4), 0xffffff, 0, 0, 0),
+        };
+        case 'cave': {
+          const cry = (c, e) => ({ emissive: e || c, emissiveIntensity: 0.55, roughness: 0.25 });
+          return {
+            edge: [[P(new T.OctahedronGeometry(0.7, 0), 0xb07dff, 0, 1.4, 0, cry(0xb07dff, 0x6a2fd0)), P(new T.OctahedronGeometry(0.45, 0), 0x7ff6ff, 0.6, 0.8, 0.2, cry(0x7ff6ff, 0x2a8ab0))],
+                   [P(new T.DodecahedronGeometry(1.2, 0), 0x3d3358, 0, 0.6, 0)],
+                   [P(new T.ConeGeometry(0.8, 3.5, 6), 0x4a3d66, 0, 1.75, 0)]],
+            edge2: [[P(new T.ConeGeometry(1.4, 6, 6), 0x3d3358, 0, 3, 0)], [P(new T.OctahedronGeometry(1.2, 0), 0xff7ac8, 0, 2.2, 0, cry(0xff7ac8, 0xa02a7a))]],
+            far: [[P(new T.ConeGeometry(3, 14, 6), 0x2f2848, 0, 7, 0)], [P(new T.OctahedronGeometry(2.4, 0), 0x7ff6ff, 0, 4, 0, cry(0x7ff6ff, 0x2a6a9a))]],
+            far2: [[P(new T.ConeGeometry(6, 26, 6), 0x241f3a, 0, 13, 0)]],
+            inner: P(new T.OctahedronGeometry(0.16, 0), 0xb07dff, 0, 0.12, 0, cry(0xb07dff)),
+          };
+        }
+        case 'storm': return {
+          edge: [[P(new T.DodecahedronGeometry(1.2, 0), 0x5c6660, 0, 0.6, 0)],
+                 [P(new T.CylinderGeometry(0.55, 0.65, 4, 8), 0xa8aca4, 0, 2, 0), P(new T.BoxGeometry(1.5, 0.35, 1.5), 0xa8aca4, 0, 4.1, 0)],
+                 [P(new T.CylinderGeometry(0.55, 0.65, 1.8, 8), 0x9a9e96, 0, 0.9, 0)]],
+          edge2: [[P(new T.BoxGeometry(2.4, 7, 2.4), 0x6a706c, 0, 3.5, 0), P(new T.ConeGeometry(1.9, 2, 4), 0x3a4152, 0, 8, 0)]],
+          far: [[P(new T.CylinderGeometry(2.5, 2.8, 16, 8), 0x6a706c, 0, 8, 0), P(new T.ConeGeometry(3.2, 5, 8), 0x3a4152, 0, 18.5, 0)]],
+          far2: [[P(new T.ConeGeometry(9, 22, 5), 0x4a5248, 0, 11, 0)]],
+          inner: P(new T.DodecahedronGeometry(0.15, 0), 0x9aa4b0, 0, 0.1, 0),
         };
         case 'castle': return {
           edge: [[P(new T.BoxGeometry(2.2, 6, 2.2), 0x5e5a7a, 0, 3, 0), P(new T.BoxGeometry(0.8, 0.8, 0.8), 0x5e5a7a, 0, 6.4, 0)],
@@ -258,7 +285,7 @@
     }
     _ambience(map, theme) {
       const g = this.levelGroup;
-      const col = { forest: 0xfff27a, canyon: 0xffd08a, peaks: 0xffffff, castle: 0xd8a0ff }[theme];
+      const col = { forest: 0xfff27a, canyon: 0xffd08a, peaks: 0xffffff, castle: 0xd8a0ff, cave: 0x9fe8ff, storm: 0xfff27a }[theme] || 0xffffff;
       const m = glowMat(col, 0.9), geo = new T.SphereGeometry(theme === 'peaks' ? 0.05 : 0.06, 5, 4);
       const pts = map.inner.filter((_, i) => i % 3 === 0).slice(0, 60);
       for (const p of pts) {
@@ -274,7 +301,20 @@
       }
       // floating geometric runes high over the valley
       const rm = new T.MeshBasicMaterial({ color: 0xffe27a, wireframe: true, transparent: true, opacity: 0.5 });
-      const rgeo = { forest: new T.TetrahedronGeometry(1.3), canyon: new T.OctahedronGeometry(1.3), peaks: new T.TetrahedronGeometry(1.5), castle: new T.BoxGeometry(1.7, 1.7, 1.7) }[theme];
+      const rgeo = { forest: new T.TetrahedronGeometry(1.3), canyon: new T.OctahedronGeometry(1.3), peaks: new T.TetrahedronGeometry(1.5), castle: new T.BoxGeometry(1.7, 1.7, 1.7),
+        cave: new T.OctahedronGeometry(1.5), storm: new T.TetrahedronGeometry(1.6) }[theme] || new T.TetrahedronGeometry(1.3);
+      if (theme === 'storm') {
+        // a lightning flash every few seconds
+        const base = new T.Color(THEMES.storm.sky), flash = new T.Color(0xe8f0ff), hemiI = THEMES.storm.hemi[2];
+        let next = 4, f = 0;
+        this.animated.push(t => {
+          if (t > next) { f = 1; next = t + 4 + Math.random() * 6; }
+          f = Math.max(0, f - 0.06);
+          const k = f > 0.7 || (f > 0.3 && f < 0.45) ? 1 : 0;
+          this.scene.background.copy(base).lerp(flash, k * 0.7);
+          this.hemi.intensity = hemiI + k * 0.6;
+        });
+      }
       map.zones.forEach((z, i) => {
         const r = new T.Mesh(rgeo, rm), y = 10 + (i % 3) * 2;
         r.position.set(z.x + (i % 2 ? 8 : -8), y, z.z); g.add(r);
@@ -688,6 +728,18 @@
         this.shieldMat.opacity = 0.22 + this.shieldPulse * 0.4 + Math.sin(t * 4) * 0.04;
       }
       this.renderer.render(this.scene, this.camera);
+    }
+
+    /** floating symbol over a shielded monster: which family of spells can hurt it */
+    wardMark(fam) {
+      const F = GW.FAMILIES[fam], g = new T.Group();
+      const disc = new T.Mesh(new T.CircleGeometry(0.62, 24), new T.MeshBasicMaterial({ color: 0x140c2a, transparent: true, opacity: 0.75, depthWrite: false }));
+      disc.position.z = -0.03; g.add(disc);
+      const ring = new T.Mesh(new T.RingGeometry(0.58, 0.68, 28), glowMat(F.color)); g.add(ring);
+      const em = this.emblem(F.tag, F.color, 0.8); em.scale.z = 0.3; g.add(em);
+      g.renderOrder = 5;
+      this.scene.add(g);
+      return g;
     }
 
     /** world position -> screen pixels */

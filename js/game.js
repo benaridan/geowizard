@@ -55,7 +55,8 @@
       this.score = 0;
       this.checkpoint = { x: this.map.start.x, z: this.map.start.z, yaw: this.map.start.yaw };
       // monsters marked afterShrine appear only once the first spell has been learned
-      for (const s of this.map.spawns) if (!s.afterShrine) this.spawn(s.kind, false, s);
+      this.wardIntroShown = false;
+      for (const s of this.map.spawns) if (!s.afterShrine) this.spawn(s.kind, false, s, this.pickWard(s.zone));
       this.waiting = this.map.spawns.filter(s => s.afterShrine);
       this.state = 'play';
       GW.Input.reset();
@@ -64,7 +65,7 @@
       this.updateObjective();
     }
     clear() {
-      for (const e of this.enemies) { this.world.remove(e.obj); this.ui.removeBar(e); }
+      for (const e of this.enemies) { this.world.remove(e.obj); this.ui.removeBar(e); this.dropMark(e); }
       this.enemies = []; this.timers = [];
       if (this.player) this.world.remove(this.player.obj);
       this.player = null; this.world.player = null;
@@ -96,17 +97,33 @@
     }
 
     // ---------------- monsters ----------------
-    spawn(kind, isBoss, at) {
+    /** families of attack spells the player has (or will have) when reaching clearing `zone` */
+    familiesAt(zone) {
+      const ids = zone === undefined ? this.known : GW.spellsAtStart(this.li).concat(this.level.spells.slice(0, zone));
+      return [...new Set(ids.filter(id => !GW.SUPPORT_SPELLS.includes(id)).map(GW.familyOf))];
+    }
+    /** maybe shield a monster: then only one family of spells can hurt it */
+    pickWard(zone) {
+      const fams = this.familiesAt(zone);
+      const chance = this.diff.ward + (this.li >= 4 ? 0.1 : 0);
+      // never in the very first clearings of the game: the player needs to learn the basics first
+      if (!fams.length || (this.li === 0 && zone < 1) || Math.random() > chance) return null;
+      return fams[Math.floor(Math.random() * fams.length)];
+    }
+    canHurt(e, spellId) { return !e.ward || GW.familyOf(spellId) === e.ward; }
+
+    spawn(kind, isBoss, at, ward) {
       const obj = GW.buildModel(kind, this.level.theme);
       const d = this.diff, lvlMul = 1 + 0.15 * this.li;
       let e;
       if (isBoss) {
         const b = this.level.boss;
-        e = { kind, isBoss: true, hp: Math.round(b.hp * d.bossHp), speed: 2.2 * d.speed, dmg: b.dmg * d.dmg, fly: kind === 'wyvern' };
+        e = { kind, isBoss: true, hp: Math.round(b.hp * d.bossHp), speed: 2.2 * d.speed, dmg: b.dmg * d.dmg, fly: kind === 'wyvern' || kind === 'stormking' };
       } else {
         const m = GW.MONSTERS[kind];
         e = { kind, hp: Math.round(m.hp * d.hp * lvlMul), speed: m.speed * d.speed * rand(0.9, 1.1), dmg: m.dmg * d.dmg, rate: m.rate, fly: m.fly };
       }
+      if (ward) { e.ward = ward; e.hp = Math.round(e.hp * 1.25); e.mark = this.world.wardMark(ward); }
       e.max = e.hp; e.obj = obj; e.alive = true; e.atkT = rand(0.5, 1.2); e.freezeT = 0; e.stunT = 0;
       e.t = rand(0, 10); e.flashT = 0; e.lunge = 0; e.state = 'idle'; e.wT = 0;
       e.height = obj.userData.height;
@@ -121,7 +138,7 @@
     }
     alive() { return this.enemies.filter(e => e.alive); }
     near(r) { const p = this.player.obj.position; return this.alive().filter(e => flat(e.obj.position, p) < r); }
-    target() {
+    target(spellId) {
       const p = this.player.obj.position, yaw = this.player.obj.rotation.y;
       let best = null, bs = Infinity;
       for (const e of this.enemies) {
@@ -130,7 +147,7 @@
         if (d > RANGE) continue;
         const a = Math.atan2(e.obj.position.x - p.x, e.obj.position.z - p.z);
         let off = Math.abs(a - yaw) % (Math.PI * 2); if (off > Math.PI) off = Math.PI * 2 - off;
-        const s = d + (off > 1.2 ? 12 : 0) + (e.state === 'chase' ? -3 : 0);
+        const s = d + (off > 1.2 ? 12 : 0) + (e.state === 'chase' ? -3 : 0) + (spellId && !this.canHurt(e, spellId) ? 30 : 0);
         if (s < bs) { bs = s; best = e; }
       }
       return best;
@@ -138,7 +155,8 @@
     center(e) { const p = e.obj.position.clone(); p.y += e.height * (e.fly ? 0.1 : 0.5); return p; }
 
     damage(e, amount, spellId, quiet) {
-      if (!e || !e.alive) return;
+      if (!e || !e.alive) return false;
+      if (!this.canHurt(e, spellId)) { this.immune(e); return false; }
       let mult = 1;
       if (e.isBoss && e.weakList && e.weakList[e.weakIdx] === spellId) mult = 2.5;
       const amt = Math.round(amount * mult);
@@ -148,18 +166,30 @@
       if (mult > 1) this.ui.floatText(this.world.project(this.center(e).add(V(0, e.height * 0.9, 0))), t('weakHit'), 'crit');
       if (!quiet) GW.audio.hit();
       if (e.hp <= 0) this.kill(e);
+      return true;
     }
+    immune(e) {
+      this.ui.floatText(this.world.project(this.center(e).add(V(0, e.height * 0.6, 0))), t('immune'), 'info');
+      e.flashT = 0.1;
+      const now = performance.now();
+      if (!(this.immuneMsgT > now)) {
+        this.immuneMsgT = now + 2500;
+        this.ui.feedback([t('wardHint', { fam: t('fam_' + e.ward) })], 'meh');
+      }
+    }
+    dropMark(e) { if (e.mark) { this.world.remove(e.mark); e.mark = null; } }
     kill(e, banished) {
       if (!e.alive) return;
       e.alive = false; e.hp = 0;
       this.ui.removeBar(e);
+      this.dropMark(e);
       if (!banished) {
         this.world.burst(this.center(e), 0xffffff, 18, 3, 0.35, 0.6);
         this.world.fadeOut(e.obj, 0.45);
       }
       this.enemies = this.enemies.filter(x => x !== e);
       if (!e.isBoss && !e.minion) this.addGems(1, e.obj.position);
-      this.addScore(e.isBoss ? 'boss' : e.minion ? 'minion' : e.kind, e.obj.position);
+      this.addScore(e.isBoss ? 'boss' : e.minion ? 'minion' : e.kind, e.obj.position, e.ward ? 1.5 : 1);
       if (e.isBoss) {
         for (const m of this.alive()) if (m.minion) this.kill(m);
         this.ui.bossBar(null);
@@ -172,8 +202,8 @@
         setTimeout(() => this.ui.levelWon(this), 1800);
       }
     }
-    addScore(what, pos) {
-      const n = Math.round((GW.POINTS[what] || 10) * GW.POINT_MULT[this.diffName]);
+    addScore(what, pos, mult = 1) {
+      const n = Math.round((GW.POINTS[what] || 10) * GW.POINT_MULT[this.diffName] * mult);
       this.score += n;
       this.ui.setScore(this.score);
       if (pos) this.ui.floatText(this.world.project(V(pos.x, 2.9, pos.z)), '+' + n + ' ★', 'score');
@@ -272,6 +302,11 @@
         if (e.isBoss) this.updateBoss(e, edt, dt, d);
         else this.updateMonster(e, edt, d);
       }
+      for (const e of this.enemies) if (e.mark) {
+        const o = e.obj.position;
+        e.mark.position.set(o.x, o.y + e.height + 0.85, o.z);
+        e.mark.quaternion.copy(this.world.camera.quaternion);
+      }
       const tgt = this.target();
       this.world.setTarget(tgt ? tgt.obj : null, tgt && tgt.isBoss ? 2.4 : 1);
       this.ui.updateHud(this);
@@ -293,14 +328,10 @@
         if (ob.kind === 'boss' && this.boss && this.boss.alive && !this.boss.active && d < ob.r - 3) { this.boss.active = true; this.ui.bossBar(this.boss, L(this.level.boss.name)); }
       }
       for (const c of this.map.chests) {
-        if (!c.opened && flat(c, pp) < 1.8) {
-          c.opened = true;
-          this.world.openChest(c);
-          GW.audio.learn();
-          this.addGems(c.gems, V(c.x, 0, c.z));
-          this.addScore('chest', V(c.x, 0.6, c.z));
-          if (c.fact) this.ui.fact(L(c.fact));
-        }
+        if (c.opened) continue;
+        const dc = flat(c, pp);
+        if (dc > 4) c.armed = true;
+        if (dc < 1.8 && c.armed !== false) { c.armed = false; this.chestRiddle(c); return; }
       }
       for (const po of this.map.potions) {
         if (!po.taken && flat(po, pp) < 1.3) {
@@ -311,6 +342,28 @@
           this.ui.floatText(this.world.project(V(pp.x, 2.3, pp.z)), t('healed', { n: Math.round(this.player.hp - before) }), 'heal');
         }
       }
+    }
+    /** a treasure chest only opens after a geometry riddle about something already learned */
+    chestRiddle(c) {
+      const ids = this.known.length ? this.known : this.level.spells.slice(0, 1);
+      const tag = GW.SPELLS[ids[Math.floor(Math.random() * ids.length)]].tag;
+      const qs = GW.makePuzzles([tag], this.diffName, this.diffName === 'hard' ? 2 : 1);
+      for (const q of qs) if (q.type === 'draw') q.text = t('pzDrawChest', { shape: t(q.tag) });
+      this.state = 'puzzle';
+      GW.Input.reset();
+      this.ui.puzzle(qs, solved => {
+        this.state = 'play';
+        GW.Input.reset();
+        if (solved) this.openChest(c);
+      }, t('chestTitle'));
+    }
+    openChest(c) {
+      c.opened = true;
+      this.world.openChest(c);
+      GW.audio.learn();
+      this.addGems(c.gems, V(c.x, 0, c.z));
+      this.addScore('chest', V(c.x, 0.6, c.z));
+      if (c.fact) this.ui.fact(L(c.fact));
     }
     learn(ob) {
       this.world.learnShrine(ob);
@@ -324,7 +377,7 @@
         this.state = 'play'; GW.Input.reset();
         if (this.waiting && this.waiting.length) {
           for (const s of this.waiting) {
-            const e = this.spawn(s.kind, false, s);
+            const e = this.spawn(s.kind, false, s, null);
             this.world.burst(this.center(e), 0xb07dff, 20, 3, 0.35, 0.6);
           }
           this.waiting = [];
@@ -333,7 +386,9 @@
       });
     }
     openPuzzle(gate) {
-      const tags = gate.focus === 'mixed' ? this.level.spells.map(id => GW.SPELLS[id].tag).sort(() => Math.random() - 0.5) : [GW.SPELLS[gate.focus].tag];
+      // review levels quiz everything learned so far
+      const pool = this.level.review ? this.known : this.level.spells;
+      const tags = gate.focus === 'mixed' ? [...new Set(pool.map(id => GW.SPELLS[id].tag))].sort(() => Math.random() - 0.5) : [GW.SPELLS[gate.focus].tag];
       const qs = GW.makePuzzles(tags, this.diffName, this.diff.puzzles);
       this.state = 'puzzle';
       GW.Input.reset();
@@ -386,7 +441,7 @@
         if (e.wT <= 0) { e.wT = rand(2, 4); e.wx = e.home.x + rand(-4, 4); e.wz = e.home.z + rand(-4, 4); }
         this.stepTo(e, e.wx, e.wz, e.speed * 0.35, dt, 0.2);
         o.rotation.y = Math.atan2(e.wx - o.position.x, e.wz - o.position.z);
-        if (d < this.diff.aggro) e.state = 'chase';
+        if (d < this.diff.aggro) { e.state = 'chase'; if (e.ward && !this.wardIntroShown) { this.wardIntroShown = true; this.ui.banner(t('wardIntro'), t('wardIntroSub'), 4); } }
       } else if (e.state === 'chase') {
         const fromHome = Math.hypot(o.position.x - e.home.x, o.position.z - e.home.z);
         if (!e.minion && (d > this.diff.aggro * 2.4 || fromHome > 54)) e.state = 'return';
@@ -412,7 +467,8 @@
     }
     updateBoss(e, dt, realDt, d) {
       const o = e.obj, pp = this.player.obj.position;
-      o.position.y = e.baseY + (e.fly || e.kind === 'sorcerer' ? Math.sin(e.t * 1.5) * 0.3 + (e.kind === 'sorcerer' ? 0.4 : 0) : 0);
+      const hover = e.kind === 'sorcerer' || e.kind === 'crystalqueen';
+      o.position.y = e.baseY + (e.fly || hover ? Math.sin(e.t * 1.5) * 0.3 + (hover ? 0.4 : 0) : 0);
       o.rotation.y = Math.atan2(pp.x - o.position.x, pp.z - o.position.z);
       if (!e.active) return;
       // keep a middle distance from the wizard
@@ -423,7 +479,7 @@
       e.attackT -= dt;
       if (e.attackT <= 0) {
         e.attackT = rand(2.6, 3.8);
-        const colors = { treant: 0x9bff5a, golem: 0xff7a1a, wyvern: 0x8fe8ff, sorcerer: 0xff3df2 };
+        const colors = { treant: 0x9bff5a, golem: 0xff7a1a, wyvern: 0x8fe8ff, sorcerer: 0xff3df2, crystalqueen: 0xd08cff, stormking: 0xfff27a };
         const from = this.center(e).add(V(0, e.height * 0.3, 0));
         // aimed where you are now: walk away to dodge it!
         const aim = V(pp.x, 1, pp.z);
@@ -441,7 +497,7 @@
         e.summonT = 16;
         if (this.alive().length < 4) for (const k of this.level.boss.minions) {
           const a = rand(0, Math.PI * 2);
-          const m = this.spawn(k, false, { x: o.position.x + Math.sin(a) * 2.5, z: o.position.z + Math.cos(a) * 2.5 });
+          const m = this.spawn(k, false, { x: o.position.x + Math.sin(a) * 2.5, z: o.position.z + Math.cos(a) * 2.5 }, this.pickWard());
           m.minion = true; m.state = 'chase';
         }
       }
@@ -476,7 +532,12 @@
         // first the spells for what the drawing looks like, then the ones it is close enough to
         const byTags = tags => this.known.map(id => GW.SPELLS[id]).filter(s => tags.has(s.tag))
           .sort((a, b) => GW.Geometry.PRIORITY.indexOf(a.tag) - GW.Geometry.PRIORITY.indexOf(b.tag));
-        const look = byTags(res.lookTags || res.tags), cands = look.concat(byTags(res.tags).filter(s => !look.includes(s)));
+        const look = byTags(res.lookTags || res.tags);
+        let cands = look.concat(byTags(res.tags).filter(s => !look.includes(s)));
+        const facing = this.target(), here = this.level.spells;
+        const rank = s => (facing && facing.ward && !GW.SUPPORT_SPELLS.includes(s.id) && !this.canHurt(facing, s.id) ? 4 : 0) +
+          (look.includes(s) ? 0 : 2) + (here.includes(s.id) ? 0 : 1);
+        cands = cands.map((s, i) => [s, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
         // a shape can fit several spells (a right scalene triangle): use one that is ready
         spell = cands.find(s => !(this.cooldowns[s.id] > 0)) || cands[0] || null;
       }
@@ -518,9 +579,9 @@
 
     cast(spell) {
       const W = this.world, id = spell.id, col = new T.Color(spell.color).getHex();
-      const tgt = this.target();
+      const tgt = this.target(id);
       const pl = this.player.obj, pp = pl.position;
-      const needsTarget = !['corner', 'heal', 'mirror', 'wind', 'quake', 'rockslide', 'volcano'].includes(id);
+      const needsTarget = !['corner', 'heal', 'mirror', 'wind', 'quake', 'rockslide', 'volcano', 'wave'].includes(id);
       if (needsTarget && !tgt) return false;
       if (['rockslide', 'volcano', 'shards'].includes(id) && !this.near(AOE).length) return false;
       this.cooldowns[spell.id] = spell.cd;
@@ -546,13 +607,56 @@
         case 'wind':
           W.windFan(col, pp, pl.rotation.y);
           for (const e of all) this.after(0.25, () => {
-            this.damage(e, dm(18), id, true);
-            if (e.alive && !e.isBoss) {
+            if (this.damage(e, dm(18), id, true) && e.alive && !e.isBoss) {
               const dx = e.obj.position.x - pp.x, dz = e.obj.position.z - pp.z, d = Math.hypot(dx, dz) || 1;
               for (let k = 0; k < 14; k++) this.map.move(e.obj.position, dx / d * 0.35, dz / d * 0.35, 0.5);
             }
           });
           break;
+        case 'wave':
+          W.windFan(col, pp, pl.rotation.y); W.groundRing(pp, col);
+          for (const e of all) this.after(0.3, () => {
+            W.burst(e.obj.position.clone().setY(0.4), col, 16, 3, 0.35, 0.6);
+            if (this.damage(e, dm(16), id, true) && e.alive && !e.isBoss) {
+              const dx = e.obj.position.x - pp.x, dz = e.obj.position.z - pp.z, d = Math.hypot(dx, dz) || 1;
+              for (let k = 0; k < 12; k++) this.map.move(e.obj.position, dx / d * 0.35, dz / d * 0.35, 0.5);
+            }
+          });
+          break;
+        case 'thorns': {
+          // up to 3 monsters this spell can hurt, closest first; one monster gets all 3 thorns
+          const list = this.alive().filter(e => flat(e.obj.position, pp) < RANGE && this.canHurt(e, id))
+            .sort((a, b) => flat(a.obj.position, pp) - flat(b.obj.position, pp)).slice(0, 3);
+          const goals = list.length ? list : [tgt];
+          for (let i = 0; i < 3; i++) {
+            const e = goals[i % goals.length];
+            W.projectile({ mesh: W.make('shard', col), from, target: () => this.center(e), speed: 22, spin: 10, delay: i * 0.1, trail: col,
+              onHit: () => this.damage(e, dm(18), id, i > 0) });
+          }
+          break;
+        }
+        case 'crossfire': {
+          // two beams from either side of the wizard cross on the target: an X
+          const side = V(Math.cos(pl.rotation.y), 0, -Math.sin(pl.rotation.y)).multiplyScalar(2.2);
+          const to = this.center(tgt);
+          const a = from.clone().add(side).setY(from.y + 0.6), b = from.clone().sub(side).setY(from.y + 0.6);
+          W.lightning(a, to, col, 0.45); W.lightning(b, to, col, 0.45);
+          W.burst(to, col, 26, 4, 0.35, 0.5);
+          this.damage(tgt, dm(18), id);
+          this.after(0.2, () => { if (tgt.alive) { W.lightning(a, this.center(tgt), col, 0.3); this.damage(tgt, dm(18), id, true); } });
+          break;
+        }
+        case 'kite': {
+          const list = this.alive().filter(e => flat(e.obj.position, pp) < RANGE && this.canHurt(e, id))
+            .sort((a, b) => flat(a.obj.position, pp) - flat(b.obj.position, pp)).slice(0, 3);
+          (list.length ? list : [tgt]).forEach((e, i) => this.after(0.15 + i * 0.18, () => {
+            if (!e.alive) return;
+            const to = this.center(e), sky = to.clone().add(V(rand(-1, 1), 14, rand(-1, 1)));
+            W.lightning(sky, to, 0xfff27a, 0.5); W.burst(to, 0xfff27a, 24, 4, 0.4, 0.5); W.shake = Math.max(W.shake, 0.25);
+            this.damage(e, dm(22), id, i > 0);
+          }));
+          break;
+        }
         case 'quake':
           W.shake = 0.9; W.groundRing(pp, col);
           for (const e of all) {
@@ -609,8 +713,7 @@
         }
         case 'icecube':
           W.burst(this.center(tgt), 0xbff4ff, 30, 3, 0.35, 0.6);
-          this.damage(tgt, dm(25), id);
-          if (tgt.alive) {
+          if (this.damage(tgt, dm(25), id) && tgt.alive) {
             tgt.freezeT = tgt.isBoss ? 2.5 : 5;
             if (!tgt.ice) tgt.ice = W.iceBlock(tgt.obj, tgt.isBoss ? 2.5 : tgt.obj.userData.height);
             if (tgt.isBoss) tgt.ice.scale.set(2.5, 1.6, 2.5);
@@ -620,12 +723,15 @@
         case 'door':
           if (tgt.isBoss) {
             W.door(tgt.obj.position.clone(), col, () => this.damage(tgt, dm(42), id));
+          } else if (!this.canHurt(tgt, id)) {
+            this.immune(tgt);
           } else {
             tgt.alive = false;
             this.ui.removeBar(tgt);
+            this.dropMark(tgt);
             this.enemies = this.enemies.filter(x => x !== tgt);
             if (!tgt.minion) this.addGems(1, tgt.obj.position);
-            this.addScore(tgt.minion ? 'minion' : tgt.kind, tgt.obj.position);
+            this.addScore(tgt.minion ? 'minion' : tgt.kind, tgt.obj.position, tgt.ward ? 1.5 : 1);
             W.door(tgt.obj.position.clone(), col, pos => W.suck(tgt.obj, pos.clone().setY(1.2), 0.7));
             this.ui.floatText(W.project(this.center(tgt)), t('banished'), 'info');
           }

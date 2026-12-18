@@ -135,6 +135,39 @@
              he: 'טרפז שהצלע הקצרה שלו למעלה נראה כמו הר געש. התפרצות!' },
       effect: { en: 'Lava bursts under every monster near you.', he: 'לבה מתפרצת מתחת לכל המפלצות שלידכם.' },
     },
+    // ---- level 5: Crystal Caverns ----
+    thorns: {
+      tag: 'tri_acute', power: 1.6, color: '#9bff5a', cd: 3, emoji: '🌵',
+      name: { en: 'Thorn Burst', he: 'פרץ קוצים' },
+      def: { en: 'An acute triangle has 3 acute angles: every angle is less than 90°.',
+             he: 'במשולש חד זווית יש 3 זוויות חדות: כל זווית קטנה מ-90°.' },
+      why: { en: 'All three corners are sharp, like three thorns!', he: 'כל שלוש הפינות חדות, כמו שלושה קוצים!' },
+      effect: { en: 'Shoots sharp thorns at up to 3 monsters.', he: 'יורה קוצים חדים על עד 3 מפלצות.' },
+    },
+    wave: {
+      tag: 'tri_obtuse', power: 1.6, color: '#4dc3ff', cd: 5, emoji: '🌊',
+      name: { en: 'Tidal Wave', he: 'גל ענק' },
+      def: { en: 'An obtuse triangle has one obtuse angle: more than 90°.', he: 'במשולש קהה זווית יש זווית קהה אחת: יותר מ-90°.' },
+      why: { en: 'Its one wide-open corner spreads out like a big wave.', he: 'הפינה הרחבה שלו נפתחת לרווחה כמו גל גדול.' },
+      effect: { en: 'A wave hits every monster near you and pushes them back.', he: 'גל פוגע בכל המפלצות שלידכם ודוחף אותן אחורה.' },
+    },
+    // ---- level 6: Storm Citadel ----
+    crossfire: {
+      tag: 'lines_intersecting', power: 1.2, color: '#ff9ad0', cd: 3, emoji: '✖️',
+      name: { en: 'Crossfire', he: 'אש צולבת' },
+      def: { en: 'Intersecting lines cross each other at one point. (Perpendicular lines are a special kind that cross at a right angle.)',
+             he: 'ישרים נחתכים חוצים זה את זה בנקודה אחת. (ישרים מאונכים הם סוג מיוחד שנחתך בזווית ישרה.)' },
+      why: { en: 'Two beams crossing make an X, and X marks the spot!', he: 'שתי קרניים שנחתכות יוצרות X, וה-X מסמן את המטרה!' },
+      effect: { en: 'Two beams cross on the closest monster and hit it twice.', he: 'שתי קרניים נחתכות על המפלצת הקרובה ופוגעות בה פעמיים.' },
+    },
+    kite: {
+      tag: 'quad_kite', power: 2.2, color: '#ffd24d', cd: 6, emoji: '🪁',
+      name: { en: 'Storm Kite', he: 'עפיפון הסערה' },
+      def: { en: 'A kite has two pairs of equal sides, and each pair of equal sides is next to each other.',
+             he: 'לדלתון יש שני זוגות של צלעות שוות, וכל זוג של צלעות שוות נמצא זו ליד זו.' },
+      why: { en: 'It is the shape of a real kite, and kites fly up into the storm clouds!', he: 'זו הצורה של עפיפון אמיתי, ועפיפונים עפים גבוה אל ענני הסערה!' },
+      effect: { en: 'Calls lightning down on up to 3 monsters.', he: 'מוריד ברקים על עד 3 מפלצות.' },
+    },
   };
   for (const id in SPELLS) SPELLS[id].id = id;
   SPELLS.quake.emoji = '💥';
@@ -193,6 +226,10 @@
       case 'quad_rhombus': { const p = [P(50, 6), P(84, 50), P(50, 94), P(16, 50)]; return poly(p) + [0, 1, 2, 3].map(i => tick(p[i], p[(i + 1) % 4], 1)).join(''); }
       case 'quad_parallelogram': { const p = [P(30, 24), P(94, 24), P(70, 76), P(6, 76)]; return poly(p) + arrow(p[0], p[1], 1) + arrow(p[3], p[2], 1) + arrow(p[3], p[0], 2) + arrow(p[2], p[1], 2); }
       case 'quad_trapezoid': { const p = [P(32, 24), P(68, 24), P(92, 78), P(8, 78)]; return poly(p) + arrow(p[0], p[1], 1) + arrow(p[3], p[2], 1); }
+      case 'tri_acute': { const p = [P(40, 12), P(90, 84), P(10, 84)]; return poly(p) + arc(p[0], p[1], p[2], 12) + arc(p[1], p[2], p[0], 12) + arc(p[2], p[0], p[1], 12); }
+      case 'tri_obtuse': { const p = [P(30, 50), P(94, 80), P(6, 80)]; return poly(p) + arc(p[0], p[1], p[2], 10); }
+      case 'lines_intersecting': return line(P(10, 20), P(90, 80)) + line(P(10, 70), P(90, 30)) + `<circle cx="50" cy="50" r="3.5" class="dot"/>`;
+      case 'quad_kite': { const p = [P(50, 6), P(78, 36), P(50, 94), P(22, 36)]; return poly(p) + tick(p[0], p[1], 1) + tick(p[3], p[0], 1) + tick(p[1], p[2], 2) + tick(p[2], p[3], 2); }
     }
     return '';
   }

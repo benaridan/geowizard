@@ -60,6 +60,7 @@
       chips = {};
       const order = GW.SPELL_ORDER.filter(id => game.known.includes(id));
       box.classList.toggle('many', order.length > 8);
+      box.classList.toggle('lots', order.length > 15);
       for (const id of order) {
         const s = GW.SPELLS[id];
         const b = document.createElement('button');
@@ -142,7 +143,7 @@
     },
     addBar(e) {
       const d = document.createElement('div');
-      d.className = 'ebar';
+      d.className = 'ebar' + (e.ward ? ' warded ' + e.ward : '');
       d.innerHTML = '<div class="fill"></div>';
       d.style.display = 'none';
       $('#bars').appendChild(d);
@@ -215,7 +216,7 @@
       show('result');
     },
     playerDown() { show('down'); },
-    puzzle(qs, done) { runPuzzle(qs, done); },
+    puzzle(qs, done, title) { runPuzzle(qs, done, title); },
   };
 
   // ---------------- minimap ----------------
@@ -319,8 +320,10 @@
     },
   });
   GW._pz = () => pz; GW.pzPad = pzPad; GW.practicePad = practice; // used by the automated test
-  function runPuzzle(qs, done) {
+  function runPuzzle(qs, done, title) {
     pz = { qs, i: 0, solved: 0, done, answered: false };
+    $('#puzzleScr .pzHead .cardTag').textContent = title || t('puzzleTitle');
+    $('#puzzleScr').classList.toggle('chest', !!title);
     show('puzzleScr');
     showQuestion();
   }
@@ -467,7 +470,7 @@
     $('#menuGems').textContent = '💎 ' + (save.gems || 0) + (save.look.name ? ' · 🧙 ' + save.look.name : '');
     const list = $('#levelList');
     list.innerHTML = '';
-    const icons = ['angle_acute', 'lines_parallel', 'tri_equilateral', 'quad_square'];
+    const icons = ['angle_acute', 'lines_parallel', 'tri_equilateral', 'quad_square', 'tri_obtuse', 'quad_kite'];
     GW.LEVELS.forEach((lv, i) => {
       const locked = i >= save.unlocked;
       const b = document.createElement('button');

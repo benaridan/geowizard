@@ -62,7 +62,7 @@
     const pick = a => a[Math.floor(R() * a.length)];
     const map = new GameMap();
     map.objectives = []; map.chests = []; map.potions = []; map.spawns = [];
-    const nz = level.spells.length;
+    const ns = level.spells.length, nz = ns + (level.review || 0); // clearings before the boss
     const base = Math.PI; // the valley runs towards -z
     let h = base, cx = 0, cz = 0;
     const zones = [];
@@ -81,8 +81,8 @@
         map.objectives.push({ kind: 'boss', x: cx + Math.sin(h) * 3, z: cz + Math.cos(h) * 3, zone: i, r });
         break;
       }
-      // shrine in the middle of the clearing
-      map.objectives.push({ kind: 'shrine', spell: level.spells[i], x: cx, z: cz, zone: i });
+      // shrine in the middle of the clearing (review clearings have none)
+      if (i < ns) map.objectives.push({ kind: 'shrine', spell: level.spells[i], x: cx, z: cz, zone: i });
       // monsters on the far half of the clearing. At the very start of the game the player
       // has no spells yet, so those monsters wait on the path after the first shrine instead.
       const firstOfGame = li === 0 && i === 0;
@@ -103,7 +103,7 @@
       const gx = cx + fx * (r + L * 0.6), gz = cz + fz * (r + L * 0.6), half = W / 2 + 0.8;
       const gate = { kind: 'gate', x: gx, z: gz, yaw: nh, zone: i, open: false,
         ax: gx - fz * half, az: gz + fx * half, bx: gx + fz * half, bz: gz - fx * half,
-        focus: i + 1 === nz ? 'mixed' : level.spells[i], last: i + 1 === nz };
+        focus: i + 1 === nz || i >= ns ? 'mixed' : level.spells[i], last: i + 1 === nz };
       map.gates.push(gate);
       // the first monsters of the game: on the path between the first shrine and the first gate,
       // and they only show up after the player has learned the first spell (see game.js)
