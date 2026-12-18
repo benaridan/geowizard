@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1b1440">
+<title>GeoWizard</title>
+<meta name="claude:search" content="GeoWizard is a 3D first-person wizard game that teaches 4th-grade geometry. Players draw angles, parallel and perpendicular lines, triangles and quadrilaterals with the mouse or a finger to cast spells at monsters and level bosses with a customizable wizard. It has four themed levels, three difficulties, and English and Hebrew. An educational math spell-drawing game.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,8 92,84 8,84' fill='%23ffe27a' stroke='%233b2a8a' stroke-width='8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="three"></div>
+<div id="bars"></div>
+<canvas id="draw"></canvas>
+<div id="flash"></div>
+
+<!-- In-game HUD -->
+<div id="hud" class="hidden">
+  <div id="topbar">
+    <div id="player">
+      <div class="bar hp"><div class="fill"></div><span class="lbl">❤ <b id="hpText">100</b></span></div>
+      <div class="bar shield"><div class="fill"></div></div>
+    </div>
+    <div id="levelinfo">
+      <div id="levelName"></div>
+      <div id="objective"><span id="compass">➤</span> <span id="objText"></span> <span id="objDist"></span></div>
+    </div>
+    <div id="topRight">
+      <div id="scoreCount">★ <b>0</b></div>
+      <div id="gemCount">💎 <b>0</b></div>
+      <button id="camBtn" class="iconbtn" aria-label="Camera">🎥</button>
+      <button id="pauseBtn" class="iconbtn" aria-label="Pause"><svg viewBox="0 0 20 20" width="18" height="18"><rect x="4" y="3" width="4" height="14" rx="1" fill="#fff"/><rect x="12" y="3" width="4" height="14" rx="1" fill="#fff"/></svg></button>
+    </div>
+  </div>
+  <canvas id="minimap" width="130" height="130"></canvas>
+  <div id="joy"><div id="joyKnob"></div></div>
+  <div id="factToast"></div>
+  <div id="bossbar" class="hidden">
+    <div id="bossName"></div>
+    <div class="bar"><div class="fill"></div></div>
+    <div id="weak"></div>
+  </div>
+  <div id="feedback"></div>
+  <div id="banner"><div class="big"></div><div class="small"></div></div>
+  <div id="spellsWrap">
+    <div id="spellHint" data-i18n="autoPick"></div>
+    <div id="spells"></div>
+  </div>
+</div>
+
+<!-- Main menu -->
+<div id="menu" class="screen">
+  <div class="panel">
+    <div id="menuGems"></div>
+    <div class="logo">
+      <svg viewBox="0 0 120 100" class="logo-art" aria-hidden="true">
+        <polygon points="60,6 112,94 8,94" class="l1"/>
+        <rect x="38" y="48" width="44" height="44" class="l2"/>
+        <circle cx="60" cy="62" r="6" class="l3"/>
+      </svg>
+      <h1 data-i18n="title">GeoWizard</h1>
+      <p class="sub" data-i18n="subtitle"></p>
+    </div>
+    <div class="row langs">
+      <button class="pill" data-lang="en">English</button>
+      <button class="pill" data-lang="he">עברית</button>
+    </div>
+    <h3 data-i18n="difficulty"></h3>
+    <div class="row diffs">
+      <button class="pill" data-diff="easy" data-i18n="easy"></button>
+      <button class="pill" data-diff="medium" data-i18n="medium"></button>
+      <button class="pill" data-diff="hard" data-i18n="hard"></button>
+    </div>
+    <p id="diffDesc" class="desc"></p>
+    <h3 data-i18n="camera"></h3>
+    <div class="row cams">
+      <button class="pill" data-cam="third" data-i18n="cam_third"></button>
+      <button class="pill" data-cam="first" data-i18n="cam_first"></button>
+    </div>
+    <h3 data-i18n="chooseLevel"></h3>
+    <div id="levelList"></div>
+    <div class="row">
+      <button id="wizBtn" class="btn ghost">🧙 <span data-i18n="wizard"></span></button>
+      <button id="scoresBtn" class="btn ghost">🏆 <span data-i18n="scoreboard"></span></button>
+      <button id="howBtn" class="btn ghost" data-i18n="howToPlay"></button>
+      <button id="bookBtn" class="btn ghost" data-i18n="spellbook"></button>
+      <button id="soundBtn" class="btn ghost">🔊</button>
+    </div>
+  </div>
+</div>
+
+<!-- How to play -->
+<div id="how" class="screen hidden">
+  <div class="panel">
+    <h2 data-i18n="howToPlay"></h2>
+    <ol class="how">
+      <li data-i18n="howText1"></li>
+      <li data-i18n="howText2"></li>
+      <li data-i18n="howText3"></li>
+      <li data-i18n="howText4"></li>
+    </ol>
+    <button class="btn" data-back data-i18n="back"></button>
+  </div>
+</div>
+
+<!-- Spellbook -->
+<div id="book" class="screen hidden">
+  <div class="panel wide">
+    <h2 data-i18n="spellbook"></h2>
+    <div id="bookGrid"></div>
+    <button class="btn" data-back data-i18n="back"></button>
+  </div>
+</div>
+
+<!-- Spell card (new spell / spellbook details) with a practice pad -->
+<div id="card" class="screen hidden">
+  <div class="panel card">
+    <div class="cardTag" id="cardTag"></div>
+    <h2 id="cardName"></h2>
+    <div class="cardBody">
+      <div class="cardLeft">
+        <div class="cardLabel" data-i18n="drawToCast"></div>
+        <div id="cardIcon"></div>
+        <div id="cardShape"></div>
+      </div>
+      <div class="cardRight">
+        <p id="cardDef"></p>
+        <h4 data-i18n="whyShape"></h4>
+        <p id="cardWhy"></p>
+        <h4 data-i18n="whatItDoes"></h4>
+        <p id="cardEffect"></p>
+        <div id="cardPower"></div>
+      </div>
+    </div>
+    <div class="practice">
+      <div class="cardLabel" data-i18n="tryIt"></div>
+      <div class="padWrap"><canvas id="practicePad"></canvas><div id="practiceGhost"></div></div>
+      <div id="practiceMsg"></div>
+    </div>
+    <button id="cardBtn" class="btn big"></button>
+  </div>
+</div>
+
+<!-- Pause -->
+<div id="pause" class="screen hidden">
+  <div class="panel small">
+    <h2 data-i18n="paused"></h2>
+    <button id="resumeBtn" class="btn big" data-i18n="resume"></button>
+    <button id="pauseBook" class="btn ghost" data-i18n="spellbook"></button>
+    <button id="restartBtn" class="btn ghost" data-i18n="restart"></button>
+    <button id="menuBtn" class="btn ghost" data-i18n="mainMenu"></button>
+  </div>
+</div>
+
+<!-- Win / lose -->
+<div id="result" class="screen hidden">
+  <div class="panel small">
+    <div id="resultIcon"></div>
+    <h2 id="resultTitle"></h2>
+    <p id="resultText"></p>
+    <button id="resultMain" class="btn big"></button>
+    <button id="resultMenu" class="btn ghost" data-i18n="mainMenu"></button>
+  </div>
+</div>
+
+
+<!-- Character creator -->
+<div id="wizard" class="screen hidden">
+  <div class="panel wizpanel">
+    <h2 data-i18n="wizard"></h2>
+    <label class="namerow"><span data-i18n="wizardName"></span> <input id="wizName" maxlength="14" autocomplete="off"></label>
+    <div id="wizOptions"></div>
+    <div class="wizGems" id="wizGems"></div>
+    <button id="wizDone" class="btn big" data-i18n="done"></button>
+  </div>
+</div>
+
+<!-- Scoreboard -->
+<div id="scores" class="screen hidden">
+  <div class="panel">
+    <h2>🏆 <span data-i18n="scoreboard"></span></h2>
+    <p class="small-note" data-i18n="scoreHelp"></p>
+    <table id="scoreTable"></table>
+    <button class="btn" data-back data-i18n="back"></button>
+  </div>
+</div>
+
+<!-- Puzzle gate -->
+<div id="puzzleScr" class="screen hidden">
+  <div class="panel puzzle">
+    <div class="pzHead"><span class="cardTag new" data-i18n="puzzleTitle"></span> <span id="pzProgress"></span></div>
+    <div id="pzDots"></div>
+    <h3 id="pzText"></h3>
+    <div id="pzFig"></div>
+    <div id="pzOptions"></div>
+    <div id="pzDrawWrap"><canvas id="pzPad"></canvas><button id="pzClear" class="btn ghost small" data-i18n="clearPad"></button></div>
+    <div id="pzFeedback"></div>
+    <div class="row">
+      <button id="pzCheck" class="btn big" data-i18n="check"></button>
+      <button id="pzNext" class="btn big" data-i18n="next"></button>
+      <button id="pzLeave" class="btn ghost" data-i18n="leave"></button>
+    </div>
+  </div>
+</div>
+
+<!-- Fainted -->
+<div id="down" class="screen hidden">
+  <div class="panel small">
+    <div class="bigIcon">💫</div>
+    <h2 data-i18n="fainted"></h2>
+    <p data-i18n="faintedText"></p>
+    <button id="downBtn" class="btn big" data-i18n="continueBtn"></button>
+  </div>
+</div>
+
+<div id="loadError" class="hidden">This game needs WebGL. Please try a newer browser.</div>
+
+<script src="lib/three.min.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/geometry.js"></script>
+<script src="js/spells.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/puzzles.js"></script>
+<script src="js/map.js"></script>
+<script src="js/character.js"></script>
+<script src="js/input.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/models.js"></script>
+<script src="js/world.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/game.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
